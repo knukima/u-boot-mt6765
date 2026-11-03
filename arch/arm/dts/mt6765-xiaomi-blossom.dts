@@ -1,0 +1,47 @@
+/dts-v1/;
+
+#include "mt6765.dtsi"
+
+/ {
+	model = "xiaomi-blossom";
+	compatible = "xiaomi,blossom", "mediatek,mt6765", "mediatek,mt6762";
+
+	aliases {
+		serial0 = &uart0;
+		mmc0 = &mmc0;
+		mmc1 = &mmc1;
+	};
+
+	chosen {
+		stdout-path = "serial0:921600n8";
+	};
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x40000000 0x80000000>;
+	};
+};
+
+&uart0 {
+	current-speed = <921600>;
+	status = "okay";
+};
+
+&usb0 {
+	status = "okay";
+};
+
+&mmc0 {
+	bus-width = <8>;
+	cap-mmc-highspeed;
+	non-removable;
+	status = "okay";
+};
+
+&mmc1 {
+	bus-width = <4>;
+	cap-sd-highspeed;
+	max-frequency = <50000000>;
+	broken-cd;
+	status = "okay";
+};
