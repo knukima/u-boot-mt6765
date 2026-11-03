@@ -84,6 +84,16 @@ config TARGET_MT8183
 	  SD and MMC cards, UFS, PWM, I2C, I2S, S/PDIF, and several LPDDR3
 	  and LPDDR4 options.
 
+config TARGET_MT6765
+	bool "MediaTek MT6765 / MT6762 SoCs"
+	select CPU_V7A
+	select SYS_ARCH_TIMER
+	help
+	  The MediaTek MT6765 (Helio G35) and MT6762 (G25) are
+	  ARM64-capable SoCs with an octa-core Cortex-A53 CPU. They include
+	  UART, SPI, USB 2.0, SD and eMMC cards, PWM, I2C, I2S, and several
+	  LPDDR3 and LPDDR4X options.
+
 config TARGET_MT8188
 	bool "MediaTek MT8188 SoC"
 	select ARM64
@@ -210,6 +220,7 @@ config SYS_CONFIG_NAME
 	default "mt7981" if TARGET_MT7981
 	default "mt7986" if TARGET_MT7986
 	default "mt8183" if TARGET_MT8183
+	default "mt6765" if TARGET_MT6765
 	default "mt8512" if TARGET_MT8512
 	default "mt8516" if TARGET_MT8516
 	default "mt8518" if TARGET_MT8518
@@ -219,7 +230,7 @@ config MTK_BROM_HEADER_INFO
 	default "media=nor" if TARGET_MT8518 || TARGET_MT8512 || TARGET_MT7629
 	default "media=emmc;arm64=1" if TARGET_MT8188
 	default "media=emmc" if TARGET_MT8516 || TARGET_MT8365 || TARGET_MT8366 || TARGET_MT8183 || TARGET_MT8189 || TARGET_MT8195
-	default "lk=1" if TARGET_MT7623
+	default "lk=1" if TARGET_MT7623 || TARGET_MT6765
 
 config SPL_MTK_FIRMWARE_AB
 	bool "MediaTek firmware A/B boot in SPL"

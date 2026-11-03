@@ -1,0 +1,59 @@
+/ {
+	compatible = "mediatek,mt6765";
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	clk26m: clk26m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <26000000>;
+		u-boot,dm-pre-reloc;
+	};
+
+	clk200m: clk200m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <200000000>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		u-boot,dm-pre-reloc;
+
+		uart0: serial@11002000 {
+			compatible = "mediatek,mt6577-uart";
+			reg = <0x11002000 0x400>;
+			clocks = <&clk26m>;
+			clock-frequency = <26000000>;
+			u-boot,dm-pre-reloc;
+			status = "disabled";
+		};
+
+		usb0: usb@11200000 {
+			compatible = "mediatek,mt6765-musb";
+			reg = <0x11200000 0x10000>, <0x11210000 0x10000>;
+			status = "disabled";
+		};
+
+		mmc0: mmc@11230000 {
+			compatible = "mediatek,mt8183-mmc";
+			reg = <0x11230000 0x1000>,
+			      <0x11cd0000 0x1000>;
+			clocks = <&clk200m>, <&clk26m>;
+			clock-names = "source", "hclk";
+			status = "disabled";
+		};
+
+		mmc1: mmc@11240000 {
+			compatible = "mediatek,mt8183-mmc";
+			reg = <0x11240000 0x1000>,
+			      <0x11c90000 0x1000>;
+			clocks = <&clk200m>, <&clk26m>;
+			clock-names = "source", "hclk";
+			status = "disabled";
+		};
+	};
+};

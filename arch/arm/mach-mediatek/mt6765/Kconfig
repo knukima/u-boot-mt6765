@@ -1,0 +1,9 @@
+if TARGET_MT6765
+
+config SYS_SOC
+	default "mt6765"
+
+config SYS_CONFIG_NAME
+	default "mt6765"
+
+endif
