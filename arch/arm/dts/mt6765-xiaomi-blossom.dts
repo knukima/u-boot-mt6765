@@ -28,6 +28,8 @@
 };
 
 &usb0 {
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
 	status = "okay";
 };
 
