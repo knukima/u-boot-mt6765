@@ -1,0 +1,11 @@
+#include <linux/linkage.h>
+
+ENTRY(save_boot_params)
+	// todo: write a proper mt6765 watchdog driver (or improve the existing one).
+	// the wdt options in Kconfig don't work on this soc, so disable it by hand.
+	ldr	r0, =0x10007000
+	ldr	r1, =0x22000000
+	str	r1, [r0]
+
+	b	save_boot_params_ret
+ENDPROC(save_boot_params)

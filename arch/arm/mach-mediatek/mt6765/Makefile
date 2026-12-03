@@ -2,3 +2,4 @@
 # Copyright (c) 2026 knukima <knukima@proton.me>
 
 obj-y += init.o
+obj-y += lowlevel_init.o
