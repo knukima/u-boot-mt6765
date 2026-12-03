@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0+
+// Copyright (c) 2026 knukima <knukima@proton.me>
+
 #include <linux/linkage.h>
 
 ENTRY(save_boot_params)
