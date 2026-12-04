@@ -23,6 +23,7 @@ CONFIG_USE_BOOTCOMMAND=y
 CONFIG_BOOTCOMMAND="bdinfo; coninfo; setenv stdin serial,usbacm; setenv stdout serial,usbacm; setenv stderr serial,usbacm"
 CONFIG_CONSOLE_MUX=y
 # CONFIG_SYS_CONSOLE_IS_IN_ENV is not set
+CONFIG_BOARD_LATE_INIT=y
 CONFIG_HUSH_PARSER=y
 CONFIG_SYS_PROMPT="blossom# "
 CONFIG_CMD_UFETCH=y
