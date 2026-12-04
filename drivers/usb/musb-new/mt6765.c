@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
+// Copyright (c) 2026 knukima <knukima@proton.me>
+
 /*
  * MediaTek MT6765 / MT6762 "glue layer"
  *
@@ -11,7 +13,6 @@
 #include <clk.h>
 #include <dm.h>
 #include <generic-phy.h>
-#include <mapmem.h>
 #include <dm/device_compat.h>
 #include <linux/bitops.h>
 #include <linux/delay.h>
@@ -42,67 +43,15 @@
 #define RX_INT_STATUS		BIT(1)
 #define USBCOM_INT_STATUS	BIT(2)
 
-/*
- * TOPCKGEN clock gates/muxes.  MT6765 has no U-Boot clock driver, so
- * the handful of gates needed by USB are programmed directly.
- */
-#define TOPCKGEN_BASE		0x10000000
-#define TOPCKGEN_CLK_CFG_5	0x90
-#define TOPCKGEN_CLK_CFG_5_SET	0x94
-#define TOPCKGEN_CLK_CFG_5_CLR	0x98
-#define TOPCKGEN_CLK_CFG_UPD	0x004
-#define TOPCKGEN_USB20_48M_EN	0x104
-
-/* CLK_CFG_5: usb_top_sel (mux bit 16, width 1, gate bit 23, upd bit 22) */
-#define USB_TOP_SEL_MUX_SHIFT	16
-#define USB_TOP_SEL_GATE_SHIFT	23
-#define USB_TOP_SEL_UPD_SHIFT	22
-/* usb_top_sel parent 1 == univpll3_d4 */
-#define USB_TOP_SEL_PARENT_UNIVPLL3_D4	1
-
-/* TOP1 gate: usb20_48m_en is bit 8 of 0x104 (active high) */
-#define USB20_48M_EN_SHIFT	8
-
-/* INFRACFG clock gates */
-#define INFRACFG_BASE		0x10001000
-#define INFRACFG_ICUSB_CLR	0x84
-#define ICUSB_GATE_SHIFT	8
-
 struct mt6765_musb_glue {
 	struct musb_host_data mdata;
 	struct device dev;
 	struct phy phy;
-	void __iomem *topckgen;
-	void __iomem *infracfg;
+	struct clk_bulk clks;
 	bool phy_on;
 };
 
 #define to_mt6765_musb_glue(d)	container_of(d, struct mt6765_musb_glue, dev)
-
-static void mt6765_musb_clocks_enable(struct mt6765_musb_glue *glue)
-{
-	/*
-	 * Select univpll3_d4 as the USB controller clock and un-gate it.
-	 * The mux gate is active low: writing 1 to the clear register
-	 * clears the gate bit (enable) and the mux bit, then the set
-	 * register is used to program the mux to parent 1.
-	 */
-	writel(BIT(USB_TOP_SEL_MUX_SHIFT) | BIT(USB_TOP_SEL_GATE_SHIFT),
-	       glue->topckgen + TOPCKGEN_CLK_CFG_5_CLR);
-	writel(USB_TOP_SEL_PARENT_UNIVPLL3_D4 << USB_TOP_SEL_MUX_SHIFT,
-	       glue->topckgen + TOPCKGEN_CLK_CFG_5_SET);
-	writel(BIT(USB_TOP_SEL_UPD_SHIFT),
-	       glue->topckgen + TOPCKGEN_CLK_CFG_UPD);
-
-	/* Enable the 48 MHz reference clock feeding the USB2 PHY */
-	setbits_le32(glue->topckgen + TOPCKGEN_USB20_48M_EN,
-		     BIT(USB20_48M_EN_SHIFT));
-
-	/* Enable the ICUSB AXI bus clock (clear the gate) */
-	writel(BIT(ICUSB_GATE_SHIFT), glue->infracfg + INFRACFG_ICUSB_CLR);
-
-	udelay(100);
-}
 
 static irqreturn_t mt6765_musb_interrupt(int irq, void *__hci)
 {
@@ -154,11 +103,18 @@ static int mt6765_musb_init(struct musb *musb)
 	struct mt6765_musb_glue *glue = to_mt6765_musb_glue(musb->controller);
 	int ret;
 
-	mt6765_musb_clocks_enable(glue);
+	ret = clk_enable_bulk(&glue->clks);
+	if (ret) {
+		dev_err(musb->controller, "failed to enable clocks: %d\n", ret);
+		return ret;
+	}
+
+	udelay(100);
 
 	ret = generic_phy_init(&glue->phy);
 	if (ret) {
 		dev_err(musb->controller, "failed to init USB PHY: %d\n", ret);
+		clk_disable_bulk(&glue->clks);
 		return ret;
 	}
 
@@ -274,15 +230,16 @@ static int mt6765_musb_probe(struct udevice *dev)
 	if (!base)
 		return -EINVAL;
 
-	glue->topckgen = map_sysmem(TOPCKGEN_BASE, 0x1000);
-	glue->infracfg = map_sysmem(INFRACFG_BASE, 0x1000);
-	if (!glue->topckgen || !glue->infracfg)
-		return -ENOMEM;
+	ret = clk_get_bulk(dev, &glue->clks);
+	if (ret) {
+		dev_err(dev, "failed to get clocks: %d\n", ret);
+		return ret;
+	}
 
 	ret = generic_phy_get_by_name(dev, "usb", &glue->phy);
 	if (ret) {
 		dev_err(dev, "failed to get USB PHY: %d\n", ret);
-		return ret;
+		goto err_clks;
 	}
 
 	memset(&pdata, 0, sizeof(pdata));
@@ -292,8 +249,10 @@ static int mt6765_musb_probe(struct udevice *dev)
 	pdata.mode = MUSB_PERIPHERAL;
 
 	host->host = musb_init_controller(&pdata, &glue->dev, base);
-	if (!host->host)
-		return -EIO;
+	if (!host->host) {
+		ret = -EIO;
+		goto err_clks;
+	}
 
 	ret = usb_add_gadget_udc((struct device *)dev, &host->host->g);
 	if (ret) {
@@ -301,12 +260,16 @@ static int mt6765_musb_probe(struct udevice *dev)
 		musb_stop(host->host);
 		free(host->host);
 		host->host = NULL;
-		return ret;
+		goto err_clks;
 	}
 
 	printf("MediaTek MT6765 MUSB (Peripheral)\n");
 
 	return 0;
+
+err_clks:
+	clk_release_bulk(&glue->clks);
+	return ret;
 }
 
 static int mt6765_musb_remove(struct udevice *dev)
@@ -314,13 +277,14 @@ static int mt6765_musb_remove(struct udevice *dev)
 	struct mt6765_musb_glue *glue = dev_get_priv(dev);
 	struct musb_host_data *host = &glue->mdata;
 
-	if (!host->host)
-		return 0;
+	if (host->host) {
+		usb_del_gadget_udc(&host->host->g);
+		musb_stop(host->host);
+		free(host->host);
+		host->host = NULL;
+	}
 
-	usb_del_gadget_udc(&host->host->g);
-	musb_stop(host->host);
-	free(host->host);
-	host->host = NULL;
+	clk_release_bulk(&glue->clks);
 
 	return 0;
 }
