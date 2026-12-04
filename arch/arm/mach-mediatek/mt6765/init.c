@@ -16,6 +16,8 @@ DECLARE_GLOBAL_DATA_PTR;
 #define FB_SIZE		0x00fb0000
 #define FB_END		(FB_BASE + FB_SIZE)	// 0x7fc00000
 
+void mtk_setup_serialno(void);
+
 int dram_init(void)
 {
 	gd->ram_base = 0x40000000;
@@ -39,6 +41,13 @@ int dram_init_banksize(void)
 
 int board_init(void)
 {
+	return 0;
+}
+
+int board_late_init(void)
+{
+	mtk_setup_serialno();
+
 	return 0;
 }
 
