@@ -2,9 +2,11 @@
 // Copyright (c) 2026 knukima <knukima@proton.me>
 
 #include <config.h>
+#include <env.h>
 #include <init.h>
 #include <asm/global_data.h>
 #include <asm/io.h>
+#include <dm/device.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -47,6 +49,9 @@ int board_init(void)
 int board_late_init(void)
 {
 	mtk_setup_serialno();
+
+	if (of_machine_is_compatible("xiaomi,blossom"))
+		env_set("board", "xiaomi-blossom");
 
 	return 0;
 }
