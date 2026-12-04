@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (c) 2026 knukima <knukima@proton.me>
+
 /dts-v1/;
 
 #include "mt6765.dtsi"
@@ -18,7 +21,19 @@
 
 	memory@40000000 {
 		device_type = "memory";
-		reg = <0x40000000 0x80000000>;
+		reg = <0x40000000 0x3ec50000>,
+		      <0x7fc00000 0x40400000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		framebuffer@7ec50000 {
+			reg = <0x7ec50000 0xfb0000>;
+			no-map;
+		};
 	};
 };
 

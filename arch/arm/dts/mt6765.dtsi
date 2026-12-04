@@ -1,7 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (c) 2026 knukima <knukima@proton.me>
+
+#include <dt-bindings/clock/mt6765-clk.h>
 #include <dt-bindings/phy/phy.h>
 
 / {
-	compatible = "mediatek,mt6765";
+	compatible = "mediatek,mt6765", "mediatek,mt6762";
 	#address-cells = <1>;
 	#size-cells = <1>;
 
@@ -24,6 +28,18 @@
 		#size-cells = <1>;
 		ranges;
 		u-boot,dm-pre-reloc;
+
+		topckgen: clock-controller@10000000 {
+			compatible = "mediatek,mt6765-topckgen";
+			reg = <0x10000000 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		infracfg: clock-controller@10001000 {
+			compatible = "mediatek,mt6765-infracfg";
+			reg = <0x10001000 0x1000>;
+			#clock-cells = <1>;
+		};
 
 		uart0: serial@11002000 {
 			compatible = "mediatek,mt6577-uart";
@@ -53,6 +69,12 @@
 			reg = <0x11200000 0x10000>;
 			phys = <&u2port PHY_TYPE_USB2>;
 			phy-names = "usb";
+			clocks = <&topckgen CLK_TOP_MUX_USB_TOP>,
+				 <&topckgen CLK_TOP_USB20_48M_EN>,
+				 <&infracfg CLK_INFRA_ICUSB>;
+			clock-names = "usb_top", "usb48m", "icusb";
+			assigned-clocks = <&topckgen CLK_TOP_MUX_USB_TOP>;
+			assigned-clock-parents = <&topckgen CLK_TOP_UNIVPLL3_D4>;
 			status = "disabled";
 		};
 
