@@ -97,6 +97,13 @@ config I8042_KEYB
 	  variable 'keymap' to "de" to select German. Keyboard repeat is
 	  handled by the keyboard itself.
 
+config MT6765_KEYPAD
+	bool "MediaTek MT6765 / MT6762 keypad support"
+	depends on DM_KEYBOARD && TARGET_MT6765
+	help
+	  Polled driver for the volume keys on MT6765 / MT6762.
+	  Vol+ is Up, Vol- is Down, Power is Enter.
+
 config TEGRA_KEYBOARD
 	bool "NVIDIA Tegra internal matrix keyboard controller support"
 	depends on ARCH_TEGRA
