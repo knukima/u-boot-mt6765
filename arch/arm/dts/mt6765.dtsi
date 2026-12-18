@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (c) 2026 knukima <knukima@proton.me>
+
+#include <dt-bindings/clock/mt6765-clk.h>
+#include <dt-bindings/phy/phy.h>
+
+/ {
+	compatible = "mediatek,mt6765", "mediatek,mt6762";
+	#address-cells = <1>;
+	#size-cells = <1>;
+
+	psci {
+		compatible = "arm,psci-1.0";
+		method = "smc";
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu-map {
+			cluster0 {
+				core0 {
+					cpu = <&cpu0>;
+				};
+				core1 {
+					cpu = <&cpu1>;
+				};
+				core2 {
+					cpu = <&cpu2>;
+				};
+				core3 {
+					cpu = <&cpu3>;
+				};
+			};
+
+			cluster1 {
+				core0 {
+					cpu = <&cpu4>;
+				};
+				core1 {
+					cpu = <&cpu5>;
+				};
+				core2 {
+					cpu = <&cpu6>;
+				};
+				core3 {
+					cpu = <&cpu7>;
+				};
+			};
+		};
+
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x0>;
+			enable-method = "psci";
+		};
+
+		cpu1: cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x1>;
+			enable-method = "psci";
+		};
+
+		cpu2: cpu@2 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x2>;
+			enable-method = "psci";
+		};
+
+		cpu3: cpu@3 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x3>;
+			enable-method = "psci";
+		};
+
+		cpu4: cpu@100 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x100>;
+			enable-method = "psci";
+		};
+
+		cpu5: cpu@101 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x101>;
+			enable-method = "psci";
+		};
+
+		cpu6: cpu@102 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x102>;
+			enable-method = "psci";
+		};
+
+		cpu7: cpu@103 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0x103>;
+			enable-method = "psci";
+		};
+	};
+
+	clk26m: clk26m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <26000000>;
+		u-boot,dm-pre-reloc;
+	};
+
+	clk200m: clk200m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <200000000>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		u-boot,dm-pre-reloc;
+
+		topckgen: clock-controller@10000000 {
+			compatible = "mediatek,mt6765-topckgen";
+			reg = <0x10000000 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		infracfg: clock-controller@10001000 {
+			compatible = "mediatek,mt6765-infracfg";
+			reg = <0x10001000 0x1000>;
+			#clock-cells = <1>;
+		};
+
+        pio: pinctrl@10005000 {
+			compatible = "mediatek,mt6765-pinctrl";
+			reg = <0x10005000 0x1000>,
+			      <0x10002000 0x200>,
+			      <0x10002200 0x200>,
+			      <0x10002400 0x200>,
+			      <0x10002600 0x200>,
+			      <0x10002800 0x200>,
+			      <0x10002a00 0x200>,
+			      <0x10002c00 0x200>;
+			reg-names = "iocfg0", "iocfg_0", "iocfg_2", "iocfg_4",
+				    "iocfg_6", "iocfg_8", "iocfg_a", "iocfg_c";
+			gpio-controller;
+			#gpio-cells = <2>;
+		};
+
+		pwrap: pwrap@1000d000 {
+			compatible = "mediatek,mt6765-pwrap";
+			reg = <0x1000d000 0x1000>;
+
+			clocks = <&topckgen CLK_TOP_CLK26M>,
+				 <&infracfg CLK_INFRA_PMIC_AP>;
+			clock-names = "spi", "wrap";
+
+			main_pmic: pmic {
+				compatible = "mediatek,mt6357";
+			};
+		};
+
+		uart0: serial@11002000 {
+			compatible = "mediatek,mt6577-uart";
+			reg = <0x11002000 0x400>;
+			clocks = <&clk26m>;
+			clock-frequency = <26000000>;
+			u-boot,dm-pre-reloc;
+			status = "disabled";
+		};
+
+		u2phy: t-phy@11cc0000 {
+			compatible = "mediatek,mt6765-tphy",
+				     "mediatek,generic-tphy-v1";
+			reg = <0x11cc0000 0x800>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+			ranges;
+
+			u2port: usb-phy@11cc0800 {
+				reg = <0x11cc0800 0x100>;
+				#phy-cells = <1>;
+			};
+		};
+
+		usb0: usb@11200000 {
+			compatible = "mediatek,mt6765-musb";
+			reg = <0x11200000 0x10000>;
+			phys = <&u2port PHY_TYPE_USB2>;
+			phy-names = "usb";
+			clocks = <&topckgen CLK_TOP_MUX_USB_TOP>,
+				 <&topckgen CLK_TOP_USB20_48M_EN>,
+				 <&infracfg CLK_INFRA_ICUSB>;
+			clock-names = "usb_top", "usb48m", "icusb";
+			assigned-clocks = <&topckgen CLK_TOP_MUX_USB_TOP>;
+			assigned-clock-parents = <&topckgen CLK_TOP_UNIVPLL3_D4>;
+			status = "disabled";
+		};
+
+		mmc0: mmc@11230000 {
+			compatible = "mediatek,mt8183-mmc";
+			reg = <0x11230000 0x1000>,
+			      <0x11cd0000 0x1000>;
+			clocks = <&clk200m>, <&clk26m>;
+			clock-names = "source", "hclk";
+			status = "disabled";
+		};
+
+		mmc1: mmc@11240000 {
+			compatible = "mediatek,mt8183-mmc";
+			reg = <0x11240000 0x1000>,
+			      <0x11c90000 0x1000>;
+			clocks = <&clk200m>, <&clk26m>;
+			clock-names = "source", "hclk";
+			status = "disabled";
+		};
+	};
+};
