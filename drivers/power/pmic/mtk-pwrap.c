@@ -41,6 +41,7 @@ static const struct pmic_child_info mt6359_pmic_children_info[] = {
 #define PWRAP_GET_WACS_ARB_FSM		GENMASK(3, 1)
 #define PWRAP_STATE_SYNC_IDLE0		BIT(20)
 #define PWRAP_STATE_INIT_DONE0		BIT(21)
+#define PWRAP_STATE_INIT_DONE0_ALT	BIT(22)
 #define PWRAP_STATE_INIT_DONE1		BIT(15)
 
 /* macro for WACS FSM */
@@ -70,6 +71,7 @@ static const struct pmic_child_info mt6359_pmic_children_info[] = {
 #define PWRAP_CAP_ARB			BIT(6)
 /* To implement this capability, the registers used in pwrap_init() must be defined. */
 #define PWRAP_CAP_INIT			BIT(7)
+#define PWRAP_CAP_INIT_DONE_ALT		BIT(8)
 
 /* defines for slave device wrapper registers */
 enum dew_regs {
@@ -282,6 +284,37 @@ enum pwrap_regs {
 	PWRAP_INT1_FLG,
 	PWRAP_INT1_CLR,
 	PWRAP_WDT_SRC_EN_1,
+};
+
+static int mt6765_regs[] = {
+	[PWRAP_MUX_SEL] =		0x0,
+	[PWRAP_WRAP_EN] =		0x4,
+	[PWRAP_DIO_EN] =		0x8,
+	[PWRAP_CSHEXT_WRITE] =		0x24,
+	[PWRAP_CSHEXT_READ] =		0x28,
+	[PWRAP_CSLEXT_START] =		0x2c,
+	[PWRAP_CSLEXT_END] =		0x30,
+	[PWRAP_STAUPD_PRD] =		0x3c,
+	[PWRAP_HARB_HPRIO] =		0x68,
+	[PWRAP_HIPRIO_ARB_EN] =		0x6c,
+	[PWRAP_MAN_EN] =		0x7c,
+	[PWRAP_MAN_CMD] =		0x80,
+	[PWRAP_WACS0_EN] =		0x8c,
+	[PWRAP_WACS1_EN] =		0x94,
+	[PWRAP_WACS2_EN] =		0x9c,
+	[PWRAP_INIT_DONE2] =		0xa0,
+	[PWRAP_WACS2_CMD] =		0xc20,
+	[PWRAP_WACS2_RDATA] =		0xc24,
+	[PWRAP_WACS2_VLDCLR] =		0xc28,
+	[PWRAP_INT_EN] =		0xb4,
+	[PWRAP_INT_FLG_RAW] =		0xb8,
+	[PWRAP_INT_FLG] =		0xbc,
+	[PWRAP_INT_CLR] =		0xc0,
+	[PWRAP_TIMER_EN] =		0xe8,
+	[PWRAP_WDT_UNIT] =		0xf0,
+	[PWRAP_WDT_SRC_EN] =		0xf4,
+	[PWRAP_DCM_EN] =		0x1dc,
+	[PWRAP_DCM_DBC_PRD] =		0x1e0,
 };
 
 static int mt8195_regs[] = {
@@ -705,7 +738,9 @@ static int mtk_pwrap_find_slave(const struct pwrap_slv_type **slave, ofnode pmic
 static int mtk_pwrap_probe(struct udevice *dev)
 {
 	struct pmic_wrapper *wrp = dev_get_priv(dev);
+	struct uc_pmic_priv *pmic_priv = dev_get_uclass_priv(dev);
 	ofnode pmic_node;
+	u32 chip_code;
 	u32 mask_done;
 	int ret;
 
@@ -775,6 +810,9 @@ static int mtk_pwrap_probe(struct udevice *dev)
 
 	if (HAS_CAP(wrp->master->caps, PWRAP_CAP_ARB))
 		mask_done = PWRAP_STATE_INIT_DONE1;
+	else if (HAS_CAP(wrp->master->caps, PWRAP_CAP_INIT_DONE_ALT))
+		mask_done = PWRAP_STATE_INIT_DONE0 |
+			    PWRAP_STATE_INIT_DONE0_ALT;
 	else
 		mask_done = PWRAP_STATE_INIT_DONE0;
 
@@ -797,6 +835,14 @@ static int mtk_pwrap_probe(struct udevice *dev)
 		pwrap_writel(wrp, 0x3, PWRAP_TIMER_EN);
 	else
 		pwrap_writel(wrp, 0x1, PWRAP_TIMER_EN);
+
+	pmic_priv->trans_len = 2;
+
+	ret = pwrap_read(wrp, 0x000a, &chip_code);
+	if (ret)
+		dev_warn(dev, "failed to read PMIC chip code: %d\n", ret);
+	else
+		dev_info(dev, "MT6357 chip code: 0x%04x\n", chip_code);
 
 	return 0;
 }
@@ -845,27 +891,51 @@ static int mtk_pwrap_reg_count(struct udevice *dev)
 static int mtk_pwrap_read(struct udevice *dev, uint reg, uint8_t *buf, int len)
 {
 	struct pmic_wrapper *wrp = dev_get_priv(dev);
+	u32 val;
+	int ret;
 
-	if ((len * sizeof(uint8_t)) > sizeof(u32))
+	if (len < 1 || len > 2)
 		return -EINVAL;
 
-	return pwrap_read(wrp, reg, (u32 *)buf);
+	ret = pwrap_read(wrp, reg, &val);
+	if (ret)
+		return ret;
+
+	buf[0] = val & 0xff;
+	if (len > 1)
+		buf[1] = (val >> 8) & 0xff;
+
+	return 0;
 }
 
-static int mtk_pwrap_write(struct udevice *dev, uint reg, const uint8_t *buf, int len)
+static int mtk_pwrap_write(struct udevice *dev, uint reg, const uint8_t *buf,
+			   int len)
 {
 	struct pmic_wrapper *wrp = dev_get_priv(dev);
+	u32 val;
 
-	if ((len * sizeof(uint8_t)) > sizeof(u32))
+	if (len < 1 || len > 2)
 		return -EINVAL;
 
-	return pwrap_write(wrp, reg, *(u32 *)buf);
+	val = buf[0];
+	if (len > 1)
+		val |= (u32)buf[1] << 8;
+
+	return pwrap_write(wrp, reg, val);
 }
 
 static struct dm_pmic_ops mtk_pwrap_ops = {
 	.reg_count = mtk_pwrap_reg_count,
 	.read = mtk_pwrap_read,
 	.write = mtk_pwrap_write,
+};
+
+static const struct pmic_wrapper_type pwrap_mt6765 = {
+	.regs = mt6765_regs,
+	.arb_en_all = 0x3fd35,
+	.spi_w = PWRAP_MAN_CMD_SPI_WRITE,
+	.wdt_src = PWRAP_WDT_SRC_MASK_ALL,
+	.caps = PWRAP_CAP_INIT_DONE_ALT,
 };
 
 static const struct pmic_wrapper_type pwrap_mt8195 = {
@@ -885,6 +955,7 @@ static const struct pmic_wrapper_type pwrap_mt8365 = {
 };
 
 static const struct udevice_id mtk_pwrap_ids[] = {
+	{ .compatible = "mediatek,mt6765-pwrap", .data = (ulong)&pwrap_mt6765 },
 	{ .compatible = "mediatek,mt8195-pwrap", .data = (ulong)&pwrap_mt8195 },
 	{ .compatible = "mediatek,mt8365-pwrap", .data = (ulong)&pwrap_mt8365 },
 	{ .compatible = "mediatek,mt8366-pwrap", .data = (ulong)&pwrap_mt8195 },

@@ -9,6 +9,10 @@
 
 #define MT6357_REGULATOR_DRIVER	"mt6357_regulator"
 
+/* PMIC system registers */
+#define MT6357_TOPSTATUS			0x0024
+#define MT6357_TOPSTATUS_PWRKEY_MASK		0x0002
+
 enum {
 	/* Bucks */
 	MT6357_ID_VCORE,
