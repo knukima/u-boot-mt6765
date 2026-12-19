@@ -677,6 +677,7 @@ int drv_usbacm_init(void)
 {
 	struct stdio_dev stdio;
 
+	memset(&stdio, 0, sizeof(stdio));
 	strcpy(stdio.name, "usbacm");
 	stdio.flags = DEV_FLAGS_INPUT | DEV_FLAGS_OUTPUT;
 	stdio.tstc = acm_stdio_tstc;
